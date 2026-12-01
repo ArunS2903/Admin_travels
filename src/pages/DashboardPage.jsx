@@ -1,196 +1,393 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Card, CardHeader, PageHeader, StatTile } from '../components/ui/Card';
+import { Button } from '../components/ui/Button';
 import { Badge, EmptyState, ErrorState } from '../components/ui/Feedback';
 import { SectionSpinner } from '../components/ui/Spinner';
+import { DashboardFilterBar } from '../components/dashboard/DashboardFilterBar';
+import { ExportPrintModal } from '../components/dashboard/ExportPrintModal';
+import {
+  PrintableRevenueReport,
+  RevenueReportSection,
+} from '../components/dashboard/RevenueReportSection';
 import { api, toApiError, unwrap } from '../lib/api';
+import { downloadRevenueExcel } from '../lib/excelExport';
 import { formatMoney, formatNumber, formatRelative } from '../lib/format';
-import { BOOKING_STATUS_TONE } from '../lib/constants';
+import { APP_NAME, BOOKING_STATUS_TONE } from '../lib/constants';
 import { useAuth } from '../auth/AuthContext';
 
 /**
- * The landing page: four headline figures and the newest bookings.
+ * The landing page: four headline figures, monthly/date revenue filter &
+ * breakdown, Export / Print (PDF or Excel), and the newest bookings.
  *
- * Every number comes from GET /admin/dashboard/summary, which aggregates it in
- * MongoDB. Nothing is computed here - in particular revenue is not summed in
- * the browser, so the panel and any report built on the API agree.
+ * Every number comes from GET /admin/dashboard/summary and
+ * GET /admin/dashboard/report, which aggregate in MongoDB. Nothing is summed in
+ * the browser, so the cards, breakdown tables, and exports always agree.
  */
 export function DashboardPage() {
   const { admin } = useAuth();
+  const [params, setParams] = useSearchParams();
 
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exportBusy, setExportBusy] = useState(null);
+  const [exportError, setExportError] = useState(null);
+  const [printReport, setPrintReport] = useState(null);
+
+  const filter = useMemo(() => {
+    const rawMode = params.get('mode');
+    const month = params.get('month') || '';
+    const from = params.get('from') || '';
+    const to = params.get('to') || '';
+    const mode =
+      rawMode === 'monthly' || rawMode === 'date' || rawMode === 'all'
+        ? rawMode
+        : month
+          ? 'monthly'
+          : from || to
+            ? 'date'
+            : 'all';
+    return { mode, month, from, to };
+  }, [params]);
+
+  const dateRangeInvalid =
+    filter.mode === 'date' && Boolean(filter.from && filter.to && filter.from > filter.to);
+
+  const buildFilterQueryString = useCallback(() => {
+    const qs = new URLSearchParams();
+    if (filter.mode && filter.mode !== 'all') qs.set('mode', filter.mode);
+    if (filter.mode === 'monthly' && filter.month) qs.set('month', filter.month);
+    if (filter.mode === 'date') {
+      if (filter.from) qs.set('from', filter.from);
+      if (filter.to) qs.set('to', filter.to);
+    }
+    return qs.toString();
+  }, [filter]);
+
+  const updateFilter = useCallback(
+    (patch) => {
+      const next = new URLSearchParams();
+      const merged = { ...filter, ...patch };
+      if (merged.mode && merged.mode !== 'all') next.set('mode', merged.mode);
+      if (merged.mode === 'monthly' && merged.month) next.set('month', merged.month);
+      if (merged.mode === 'date') {
+        if (merged.from) next.set('from', merged.from);
+        if (merged.to) next.set('to', merged.to);
+      }
+      setParams(next, { replace: true });
+    },
+    [filter, setParams]
+  );
+
+  const resetFilter = useCallback(() => {
+    setParams(new URLSearchParams(), { replace: true });
+  }, [setParams]);
+
   const load = useCallback(async () => {
+    if (dateRangeInvalid) return;
     setLoading(true);
     setError(null);
     try {
-      const response = await api.get('/admin/dashboard/summary');
+      const qs = buildFilterQueryString();
+      const url = qs ? `/admin/dashboard/summary?${qs}` : '/admin/dashboard/summary';
+      const response = await api.get(url);
       setData(unwrap(response));
     } catch (caught) {
       setError(toApiError(caught));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [buildFilterQueryString, dateRangeInvalid]);
 
   useEffect(() => {
     load();
   }, [load]);
 
+  const fetchFullReport = useCallback(async () => {
+    const qs = buildFilterQueryString();
+    const url = qs ? `/admin/dashboard/report?${qs}` : '/admin/dashboard/report';
+    const response = await api.get(url);
+    return unwrap(response);
+  }, [buildFilterQueryString]);
+
+  async function handleExportExcel() {
+    setExportBusy('excel');
+    setExportError(null);
+    try {
+      const report = await fetchFullReport();
+      downloadRevenueExcel(report, { appName: APP_NAME });
+      setExportOpen(false);
+    } catch (caught) {
+      setExportError(toApiError(caught));
+    } finally {
+      setExportBusy(null);
+    }
+  }
+
+  async function handleExportPdf() {
+    setExportBusy('pdf');
+    setExportError(null);
+    try {
+      const report = await fetchFullReport();
+      setPrintReport(report);
+      setExportOpen(false);
+      // Wait for React to commit the print-only report DOM before opening the print dialog.
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => {
+          window.print();
+        });
+      });
+    } catch (caught) {
+      setExportError(toApiError(caught));
+    } finally {
+      setExportBusy(null);
+    }
+  }
+
   const symbol = data?.revenue?.currencySymbol || '₹';
+  const periodLabel = data?.filter?.label || 'All time';
 
   return (
     <>
-      <PageHeader
-        title={`Welcome back, ${admin?.name?.split(' ')[0] || 'there'}`}
-        description="A live view of the same database the mobile app reads from."
-      />
+      <div className="print:hidden">
+        <PageHeader
+          title={`Welcome back, ${admin?.name?.split(' ')[0] || 'there'}`}
+          description="A live view of the same database the mobile app reads from."
+          action={
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Button variant="secondary" onClick={load} loading={loading} loadingLabel="Refreshing">
+                Refresh
+              </Button>
+              <Button
+                variant="primary"
+                onClick={() => {
+                  setExportError(null);
+                  setExportOpen(true);
+                }}
+                disabled={dateRangeInvalid || loading}
+              >
+                <IconPrinter className="h-4 w-4" />
+                Page Print
+              </Button>
+            </div>
+          }
+        />
 
-      {error ? (
-        <Card padded={false}>
-          <ErrorState message={error.message} onRetry={load} />
-        </Card>
-      ) : (
-        <>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <StatTile
-              label="Total revenue"
-              value={formatMoney(data?.revenue?.total, symbol)}
-              hint={data ? data.revenue.basis : null}
-              tone="green"
-              loading={loading}
-              icon={
-                <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5" aria-hidden="true">
-                  <path
-                    d="M12 4v16m4-12.5c0-1.4-1.8-2.5-4-2.5s-4 1.1-4 2.5S9.8 10 12 10s4 1.1 4 2.5S14.2 15 12 15s-4-1.1-4-2.5"
-                    stroke="currentColor"
-                    strokeWidth="1.7"
-                    strokeLinecap="round"
-                  />
-                </svg>
-              }
-            />
+        <DashboardFilterBar
+          mode={filter.mode}
+          month={filter.month}
+          from={filter.from}
+          to={filter.to}
+          periodLabel={periodLabel}
+          loading={loading}
+          onChangeFilter={updateFilter}
+          onReset={resetFilter}
+        />
 
-            <StatTile
-              label="Total bookings"
-              value={formatNumber(data?.bookings?.total)}
-              hint={
-                data
-                  ? `${formatNumber(data.bookings.pending)} pending · ${formatNumber(
-                      data.bookings.today
-                    )} today`
-                  : null
-              }
-              tone="brand"
-              loading={loading}
-              icon={
-                <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5" aria-hidden="true">
-                  <path
-                    d="M4 8.5V7a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v1.5a2 2 0 0 0 0 4V17a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-4.5a2 2 0 0 0 0-4Z"
-                    stroke="currentColor"
-                    strokeWidth="1.7"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              }
-            />
+        {error ? (
+          <Card padded={false}>
+            <ErrorState message={error.message} onRetry={load} />
+          </Card>
+        ) : (
+          <>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <StatTile
+                label={filter.mode === 'all' ? 'Total revenue' : `Revenue · ${periodLabel}`}
+                value={formatMoney(data?.revenue?.total, symbol)}
+                hint={
+                  data
+                    ? `${formatNumber(data.revenue.completedBookings)} completed · avg ${formatMoney(
+                        data.revenue.averageFare ?? 0,
+                        symbol
+                      )}`
+                    : null
+                }
+                tone="green"
+                loading={loading}
+                icon={
+                  <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5" aria-hidden="true">
+                    <path
+                      d="M12 4v16m4-12.5c0-1.4-1.8-2.5-4-2.5s-4 1.1-4 2.5S9.8 10 12 10s4 1.1 4 2.5S14.2 15 12 15s-4-1.1-4-2.5"
+                      stroke="currentColor"
+                      strokeWidth="1.7"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                }
+              />
 
-            {/*
-              The headline fleet figure is how many vehicles are free, not how
-              many exist: "4 of 11 available" is what an operator taking a call
-              needs, and the total alone answers nothing.
-            */}
-            <StatTile
-              label="Available vehicles"
-              value={formatNumber(data?.vehicles?.available)}
-              hint={data ? `of ${formatNumber(data.vehicles.total)} in the fleet` : null}
-              tone="amber"
-              loading={loading}
-              icon={
-                <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5" aria-hidden="true">
-                  <path
-                    d="M5 17h14M4.8 17l1.3-5.4A2 2 0 0 1 8 10h8a2 2 0 0 1 1.9 1.6L19.2 17"
-                    stroke="currentColor"
-                    strokeWidth="1.7"
-                    strokeLinecap="round"
-                  />
-                </svg>
-              }
-            />
+              <StatTile
+                label={filter.mode === 'all' ? 'Total bookings' : `Bookings · ${periodLabel}`}
+                value={formatNumber(data?.bookings?.total)}
+                hint={
+                  data
+                    ? `${formatNumber(data.bookings.pending)} pending · ${formatNumber(
+                        data.bookings.today
+                      )} today`
+                    : null
+                }
+                tone="brand"
+                loading={loading}
+                icon={
+                  <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5" aria-hidden="true">
+                    <path
+                      d="M4 8.5V7a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v1.5a2 2 0 0 0 0 4V17a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-4.5a2 2 0 0 0 0-4Z"
+                      stroke="currentColor"
+                      strokeWidth="1.7"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                }
+              />
 
-            <StatTile
-              label="Customers signed in"
-              value={formatNumber(data?.customers?.everLoggedIn ?? data?.customers?.total)}
-              hint={
-                data
-                  ? `of ${formatNumber(data.customers.total)} registered · ${formatNumber(
-                      data.customers.loggedInToday ?? 0
-                    )} today`
-                  : null
-              }
-              tone="slate"
-              loading={loading}
-              icon={
-                <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5" aria-hidden="true">
-                  <circle cx="9" cy="8.5" r="3" stroke="currentColor" strokeWidth="1.7" />
-                  <path
-                    d="M3.5 19c0-2.8 2.5-4.5 5.5-4.5s5.5 1.7 5.5 4.5"
-                    stroke="currentColor"
-                    strokeWidth="1.7"
-                    strokeLinecap="round"
-                  />
-                </svg>
-              }
-            />
-          </div>
-
-          {data && !loading ? (
-            <>
               {/*
-                Each card is guarded on its own slice rather than on `data`:
-                these sections were added after the first release, so a response
-                from an older backend is missing them and would otherwise take
-                the whole dashboard down with it.
+                The headline fleet figure is how many vehicles are free, not how
+                many exist: "4 of 11 available" is what an operator taking a call
+                needs, and the total alone answers nothing.
               */}
-              {data.customers ? <CustomerBreakdown customers={data.customers} /> : null}
-              {data.vehicles ? <FleetBreakdown vehicles={data.vehicles} /> : null}
-              {data.drivers ? <DriverBreakdown drivers={data.drivers} /> : null}
-              <BookingBreakdown bookings={data.bookings} />
-            </>
-          ) : null}
+              <StatTile
+                label="Available vehicles"
+                value={formatNumber(data?.vehicles?.available)}
+                hint={data ? `of ${formatNumber(data.vehicles.total)} in the fleet` : null}
+                tone="amber"
+                loading={loading}
+                icon={
+                  <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5" aria-hidden="true">
+                    <path
+                      d="M5 17h14M4.8 17l1.3-5.4A2 2 0 0 1 8 10h8a2 2 0 0 1 1.9 1.6L19.2 17"
+                      stroke="currentColor"
+                      strokeWidth="1.7"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                }
+              />
 
-          <Card className="mt-6" padded={false}>
-            <div className="p-5 sm:p-6">
-              <CardHeader
-                title="Recent bookings"
-                description="The eight newest, whatever their status."
-                action={
-                  <Link
-                    to="/bookings"
-                    className="text-sm font-semibold text-brand-700 underline-offset-2 hover:underline"
-                  >
-                    View all
-                  </Link>
+              <StatTile
+                label="Customers signed in"
+                value={formatNumber(data?.customers?.everLoggedIn ?? data?.customers?.total)}
+                hint={
+                  data
+                    ? `of ${formatNumber(data.customers.total)} registered · ${formatNumber(
+                        data.customers.loggedInToday ?? 0
+                      )} today`
+                    : null
+                }
+                tone="slate"
+                loading={loading}
+                icon={
+                  <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5" aria-hidden="true">
+                    <circle cx="9" cy="8.5" r="3" stroke="currentColor" strokeWidth="1.7" />
+                    <path
+                      d="M3.5 19c0-2.8 2.5-4.5 5.5-4.5s5.5 1.7 5.5 4.5"
+                      stroke="currentColor"
+                      strokeWidth="1.7"
+                      strokeLinecap="round"
+                    />
+                  </svg>
                 }
               />
             </div>
 
-            {loading ? (
-              <SectionSpinner label="Loading bookings" />
-            ) : data?.recentBookings?.length ? (
-              <RecentBookingsTable bookings={data.recentBookings} />
-            ) : (
-              <EmptyState
-                title="No bookings yet"
-                description="Once a customer books a ride in the mobile app it will appear here."
-              />
-            )}
-          </Card>
-        </>
-      )}
+            {data && !loading ? (
+              <>
+                <RevenueReportSection data={data} />
+
+                {/*
+                  Each card is guarded on its own slice rather than on `data`:
+                  these sections were added after the first release, so a response
+                  from an older backend is missing them and would otherwise take
+                  the whole dashboard down with it.
+                */}
+                {data.customers ? <CustomerBreakdown customers={data.customers} /> : null}
+                {data.vehicles ? <FleetBreakdown vehicles={data.vehicles} /> : null}
+                {data.drivers ? <DriverBreakdown drivers={data.drivers} /> : null}
+                <BookingBreakdown bookings={data.bookings} periodLabel={periodLabel} />
+              </>
+            ) : null}
+
+            <Card className="mt-6" padded={false}>
+              <div className="p-5 sm:p-6">
+                <CardHeader
+                  title="Recent bookings"
+                  description={
+                    filter.mode === 'all'
+                      ? 'The eight newest, whatever their status.'
+                      : `Up to eight newest bookings in ${periodLabel}.`
+                  }
+                  action={
+                    <Link
+                      to="/bookings"
+                      className="text-sm font-semibold text-brand-700 underline-offset-2 hover:underline"
+                    >
+                      View all
+                    </Link>
+                  }
+                />
+              </div>
+
+              {loading ? (
+                <SectionSpinner label="Loading bookings" />
+              ) : data?.recentBookings?.length ? (
+                <RecentBookingsTable bookings={data.recentBookings} />
+              ) : (
+                <EmptyState
+                  title={filter.mode === 'all' ? 'No bookings yet' : 'No bookings in this period'}
+                  description={
+                    filter.mode === 'all'
+                      ? 'Once a customer books a ride in the mobile app it will appear here.'
+                      : 'Try choosing a different month or date range.'
+                  }
+                />
+              )}
+            </Card>
+          </>
+        )}
+      </div>
+
+      <ExportPrintModal
+        open={exportOpen}
+        onClose={() => setExportOpen(false)}
+        onSelectPdf={handleExportPdf}
+        onSelectExcel={handleExportExcel}
+        busyFormat={exportBusy}
+        error={exportError}
+        periodLabel={periodLabel}
+      />
+
+      <PrintableRevenueReport
+        report={printReport}
+        fallbackSummary={data}
+        adminName={admin?.name}
+      />
     </>
+  );
+}
+
+function IconPrinter({ className }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <path
+        d="M7 8V4h10v4M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <rect
+        x="7"
+        y="14"
+        width="10"
+        height="6"
+        rx="1"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }
 
@@ -198,15 +395,6 @@ export function DashboardPage() {
  * Customers, split into the three questions the single "Customers" number
  * used to blur together: how many accounts exist, how many have ever been
  * used, and how many are being used now.
- *
- * The gaps between them are the interesting part. Registered minus signed in
- * is the drop-off between creating an account and getting into it - the
- * number that moves when sign-in breaks. Signed in minus active in the last
- * 30 days is churn.
- *
- * "Total sign-ins" counts sessions, not people: one customer on three devices
- * is three. It is labelled so, because read as a headcount it is wrong by a
- * factor that grows over time.
  */
 function CustomerBreakdown({ customers }) {
   const items = [
@@ -245,11 +433,6 @@ function CustomerBreakdown({ customers }) {
 /**
  * The fleet by availability, so the "available vehicles" tile above can be
  * read against the rest of the fleet rather than in isolation.
- *
- * `availableInApp` is called out separately because the two numbers diverge
- * for a reason an operator needs to see: a vehicle marked available but hidden
- * from the customer app counts in the first figure and not the second, and
- * without the distinction the smaller number looks like a miscount.
  */
 function FleetBreakdown({ vehicles }) {
   const items = [
@@ -340,7 +523,7 @@ function DriverBreakdown({ drivers }) {
 }
 
 /** The status split, so "total bookings" is not the only thing on offer. */
-function BookingBreakdown({ bookings }) {
+function BookingBreakdown({ bookings, periodLabel }) {
   const items = [
     { label: 'Pending', value: bookings.pending, tone: 'amber' },
     { label: 'In progress', value: bookings.active, tone: 'brand' },
@@ -350,7 +533,14 @@ function BookingBreakdown({ bookings }) {
 
   return (
     <Card className="mt-4">
-      <CardHeader title="Booking status" description="Across every booking in the database." />
+      <CardHeader
+        title="Booking status"
+        description={
+          periodLabel === 'All time'
+            ? 'Across every booking in the database.'
+            : `Bookings created in ${periodLabel}.`
+        }
+      />
       <dl className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
         {items.map((item) => (
           <div key={item.label}>

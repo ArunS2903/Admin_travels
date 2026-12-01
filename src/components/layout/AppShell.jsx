@@ -82,11 +82,11 @@ export function AppShell() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-slate-50 print:bg-white">
       {/* Mobile drawer backdrop */}
       {drawerOpen ? (
         <div
-          className="fixed inset-0 z-40 bg-slate-900/50 lg:hidden"
+          className="fixed inset-0 z-40 bg-slate-900/50 lg:hidden print:hidden"
           onClick={() => setDrawerOpen(false)}
           aria-hidden="true"
         />
@@ -102,7 +102,7 @@ export function AppShell() {
         signingOut={signingOut}
       />
 
-      <div className="lg:pl-64">
+      <div className="lg:pl-64 print:pl-0">
         <TopBar
           onOpenDrawer={() => setDrawerOpen(true)}
           admin={admin}
@@ -114,8 +114,8 @@ export function AppShell() {
           signingOut={signingOut}
         />
 
-        <main className="px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-          <div className="mx-auto max-w-7xl animate-fade-in">
+        <main className="px-4 py-6 sm:px-6 lg:px-8 lg:py-8 print:p-0">
+          <div className="mx-auto max-w-7xl animate-fade-in print:max-w-none">
             <Outlet />
           </div>
         </main>
@@ -128,7 +128,7 @@ function Sidebar({ items, admin, pendingBookings, open, onClose, onSignOut, sign
   return (
     <aside
       className={[
-        'fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-slate-200 bg-white',
+        'fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-slate-200 bg-white print:hidden',
         'transition-transform duration-200 lg:translate-x-0',
         open ? 'translate-x-0' : '-translate-x-full',
       ].join(' ')}
@@ -228,7 +228,7 @@ function TopBar({
   signingOut,
 }) {
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-slate-200 bg-white/90 px-4 backdrop-blur sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-slate-200 bg-white/90 px-4 backdrop-blur sm:px-6 lg:px-8 print:hidden">
       <button
         type="button"
         onClick={onOpenDrawer}
