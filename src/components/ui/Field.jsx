@@ -9,8 +9,8 @@ import { useId, useState } from 'react';
  */
 
 const BASE_INPUT =
-  'block w-full rounded-lg border-0 bg-white px-3.5 py-2.5 text-slate-900 shadow-sm ' +
-  'ring-1 ring-inset ring-slate-300 placeholder:text-slate-400 ' +
+  'block w-full rounded-xl border-0 bg-white px-3.5 py-2.5 text-navy shadow-sm ' +
+  'ring-1 ring-inset ring-brand-200 placeholder:text-slate-400 ' +
   'focus:ring-2 focus:ring-inset focus:ring-brand-600 ' +
   'disabled:bg-slate-50 disabled:text-slate-500 sm:text-sm';
 
@@ -19,7 +19,7 @@ const ERROR_INPUT = 'ring-red-400 focus:ring-red-500';
 export function Label({ htmlFor, children, hint }) {
   return (
     <div className="mb-1.5 flex items-baseline justify-between gap-2">
-      <label htmlFor={htmlFor} className="block text-sm font-medium text-slate-700">
+      <label htmlFor={htmlFor} className="block text-sm font-medium text-navy">
         {children}
       </label>
       {hint ? <span className="text-xs text-slate-400">{hint}</span> : null}
@@ -118,7 +118,7 @@ export function PasswordField({
   error,
   hint,
   description,
-  defaultVisible = true,
+  defaultVisible = false,
   id: providedId,
   className = '',
   ...rest

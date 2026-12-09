@@ -164,7 +164,7 @@ export function ErrorState({ title = 'Could not load this', message, onRetry, cl
         <button
           type="button"
           onClick={onRetry}
-          className="mt-5 inline-flex items-center gap-1.5 rounded-lg bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50"
+          className="mt-5 inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-sm font-semibold text-navy ring-1 ring-inset ring-brand-200 transition hover:bg-brand-50"
         >
           <svg viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4" aria-hidden="true">
             <path

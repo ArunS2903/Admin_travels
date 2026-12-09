@@ -37,6 +37,7 @@ export const BOOKING_STATUS_TONE = {
 };
 
 export const PAYMENT_STATUS = {
+  UNPAID: 'Unpaid',
   PENDING: 'Pending',
   AWAITING_VERIFICATION: 'Awaiting Verification',
   PAID: 'Paid',
@@ -45,6 +46,7 @@ export const PAYMENT_STATUS = {
 };
 
 export const PAYMENT_STATUS_TONE = {
+  [PAYMENT_STATUS.UNPAID]: 'amber',
   [PAYMENT_STATUS.PENDING]: 'slate',
   // Amber, because this one is a queue item: somebody has to check a bank line.
   [PAYMENT_STATUS.AWAITING_VERIFICATION]: 'amber',

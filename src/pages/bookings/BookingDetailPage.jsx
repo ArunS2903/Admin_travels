@@ -38,6 +38,7 @@ export function BookingDetailPage() {
   const [actionError, setActionError] = useState(null);
   const [nextStatus, setNextStatus] = useState('');
   const [movingStatus, setMovingStatus] = useState(false);
+  const [updatingPayment, setUpdatingPayment] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -65,8 +66,8 @@ export function BookingDetailPage() {
     setBooking(updated);
   }
 
-  async function handleStatusChange() {
-    if (!nextStatus) return;
+  async function handleStatusMove(targetStatus, note) {
+    if (!targetStatus) return;
 
     setMovingStatus(true);
     setActionError(null);
@@ -74,7 +75,8 @@ export function BookingDetailPage() {
 
     try {
       const response = await api.patch(`/admin/bookings/${bookingId}/status`, {
-        status: nextStatus,
+        status: targetStatus,
+        ...(note ? { note } : {}),
       });
       const body = unwrap(response);
       setBooking(body.booking);
@@ -89,6 +91,29 @@ export function BookingDetailPage() {
       setActionError(toApiError(caught));
     } finally {
       setMovingStatus(false);
+    }
+  }
+
+  async function handleStatusChange() {
+    await handleStatusMove(nextStatus);
+  }
+
+  async function handlePaymentStatus(targetStatus) {
+    setUpdatingPayment(true);
+    setActionError(null);
+    setNotice(null);
+
+    try {
+      const response = await api.patch(`/admin/bookings/${bookingId}/payment-status`, {
+        status: targetStatus,
+      });
+      const body = unwrap(response);
+      setBooking(body.booking);
+      setNotice(`Payment status updated to ${body.booking.paymentStatus}.`);
+    } catch (caught) {
+      setActionError(toApiError(caught));
+    } finally {
+      setUpdatingPayment(false);
     }
   }
 
@@ -129,7 +154,7 @@ export function BookingDetailPage() {
             </Button>
             <Link
               to="/bookings"
-              className="inline-flex items-center rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50"
+              className="inline-flex items-center rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-navy ring-1 ring-inset ring-brand-200 transition hover:bg-brand-50"
             >
               All bookings
             </Link>
@@ -320,10 +345,38 @@ export function BookingDetailPage() {
             </p>
           </Card>
 
+          {booking.bookingStatus === 'Pending' ? (
+            <Card>
+              <CardHeader
+                title="Booking Approval"
+                description="Review this pending booking and choose whether to confirm or reject it."
+              />
+              <div className="mt-4 flex gap-3">
+                <Button
+                  className="flex-1"
+                  loading={movingStatus}
+                  loadingLabel="Confirming"
+                  onClick={() => handleStatusMove('Confirmed', 'Approved by admin.')}
+                >
+                  Confirm
+                </Button>
+                <Button
+                  variant="danger"
+                  className="flex-1"
+                  loading={movingStatus}
+                  loadingLabel="Rejecting"
+                  onClick={() => handleStatusMove('Cancelled', 'Rejected by admin.')}
+                >
+                  Reject
+                </Button>
+              </div>
+            </Card>
+          ) : null}
+
           <Card>
             <CardHeader
               title="Move the status"
-              description="Only the moves the API will accept are offered. The customer is texted whenever the status changes."
+              description="Only the necessary status options are shown. Driver assignment is managed above."
             />
 
             {allowedTransitions.length === 0 ? (
@@ -338,20 +391,15 @@ export function BookingDetailPage() {
                   onChange={(event) => setNextStatus(event.target.value)}
                 >
                   <option value="">Choose a status</option>
-                  {allowedTransitions.map((status) => (
-                    <option
-                      key={status}
-                      value={status}
-                      // Allocating a driver is what writes this status, and it
-                      // also sends the customer the driver's details. Offering
-                      // it here would let the panel claim a driver is assigned
-                      // with nobody to name.
-                      disabled={status === 'Driver Assigned'}
-                    >
-                      {status}
-                      {status === 'Driver Assigned' ? ' - use Allocate driver above' : ''}
-                    </option>
-                  ))}
+                  {allowedTransitions
+                    .filter((status) => status !== 'Driver Assigned')
+                    .map((status) => (
+                      <option key={status} value={status}>
+                        {status === 'Cancelled' && booking.bookingStatus === 'Pending'
+                          ? 'Reject (Cancelled)'
+                          : status}
+                      </option>
+                    ))}
                 </SelectField>
 
                 <Button
@@ -364,12 +412,6 @@ export function BookingDetailPage() {
                   Update status
                 </Button>
 
-                {/*
-                  Stated before the click, not after. The text goes out the
-                  moment the status moves and cannot be recalled, so an
-                  operator correcting a mis-click has already sent two
-                  messages - they should know that before the first one.
-                */}
                 <p className="text-xs text-slate-500">
                   {booking.customer?.phone
                     ? `An SMS describing the new status is sent to ${booking.customer?.phone}, and the customer sees it in the app.`
@@ -380,21 +422,28 @@ export function BookingDetailPage() {
           </Card>
 
           <Card>
-            <CardHeader title="Payment" />
+            <CardHeader
+              title="Payment"
+              action={
+                <Badge tone={PAYMENT_STATUS_TONE[booking.paymentStatus] || 'slate'}>
+                  {booking.paymentStatus}
+                </Badge>
+              }
+            />
             <dl className="mt-4 space-y-3 text-sm">
-              <Row label="Status" value={booking.payment?.status} wide />
+              <Row label="Status" value={booking.payment?.status || booking.paymentStatus} wide />
               <Row
                 label="Amount"
                 value={formatMoney(booking.payment?.amount ?? booking.displayFare, symbol)}
                 wide
               />
-              <Row label="Method" value={booking.payment?.method} wide />
+              <Row label="Method" value={booking.payment?.method || booking.paymentMethod} wide />
               {booking.payment?.transactionId ? (
                 <Row label="Reference" value={booking.payment.transactionId} wide />
               ) : null}
               {booking.payment?.verifiedAt ? (
                 <Row
-                  label="Verified"
+                  label="Confirmed"
                   value={`${formatDateTime(booking.payment.verifiedAt)}${
                     booking.payment.verifiedByName ? ` by ${booking.payment.verifiedByName}` : ''
                   }`}
@@ -402,6 +451,36 @@ export function BookingDetailPage() {
                 />
               ) : null}
             </dl>
+
+            <div className="mt-4 border-t border-slate-100 pt-4">
+              {booking.paymentStatus === 'Paid' ? (
+                <Alert tone="success">
+                  Payment is marked Paid and cannot be changed back to Unpaid.
+                </Alert>
+              ) : (
+                <div className="space-y-2">
+                  <Button
+                    fullWidth
+                    loading={updatingPayment}
+                    loadingLabel="Updating"
+                    onClick={() => handlePaymentStatus('Paid')}
+                  >
+                    Mark as Paid
+                  </Button>
+                  {booking.paymentStatus !== 'Unpaid' ? (
+                    <Button
+                      fullWidth
+                      variant="secondary"
+                      loading={updatingPayment}
+                      loadingLabel="Updating"
+                      onClick={() => handlePaymentStatus('Unpaid')}
+                    >
+                      Mark as Unpaid
+                    </Button>
+                  ) : null}
+                </div>
+              )}
+            </div>
           </Card>
         </div>
       </div>

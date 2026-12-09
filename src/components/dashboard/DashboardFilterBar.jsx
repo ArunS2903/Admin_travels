@@ -35,8 +35,8 @@ export function daysAgoYmdValue(days) {
 }
 
 const INPUT_CLASS =
-  'rounded-lg border-0 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm ' +
-  'ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-inset focus:ring-brand-600';
+  'rounded-xl border-0 bg-white px-3 py-2 text-sm text-navy shadow-sm ' +
+  'ring-1 ring-inset ring-brand-200 focus:ring-2 focus:ring-inset focus:ring-brand-600';
 
 /**
  * Filter bar for switching the Dashboard between All time, Monthly revenue,
@@ -105,7 +105,7 @@ export function DashboardFilterBar({
                   onClick={() => handleModeSelect(tab.id)}
                   className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${
                     active
-                      ? 'bg-white text-slate-900 shadow-sm'
+                      ? 'bg-brand-600 text-white shadow-sm'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
@@ -139,7 +139,7 @@ export function DashboardFilterBar({
                 onClick={() =>
                   onChangeFilter({ mode: 'monthly', month: currentMonthValue(), from: '', to: '' })
                 }
-                className="rounded-md px-2.5 py-1.5 text-xs font-medium text-slate-600 ring-1 ring-slate-200 transition hover:bg-slate-50"
+                className="rounded-md px-2.5 py-1.5 text-xs font-medium text-brand-700 ring-1 ring-brand-200 transition hover:bg-brand-50"
               >
                 This month
               </button>
@@ -148,7 +148,7 @@ export function DashboardFilterBar({
                 onClick={() =>
                   onChangeFilter({ mode: 'monthly', month: previousMonthValue(), from: '', to: '' })
                 }
-                className="rounded-md px-2.5 py-1.5 text-xs font-medium text-slate-600 ring-1 ring-slate-200 transition hover:bg-slate-50"
+                className="rounded-md px-2.5 py-1.5 text-xs font-medium text-brand-700 ring-1 ring-brand-200 transition hover:bg-brand-50"
               >
                 Last month
               </button>
@@ -202,7 +202,7 @@ export function DashboardFilterBar({
                     const today = todayYmdValue();
                     onChangeFilter({ mode: 'date', month: '', from: today, to: today });
                   }}
-                  className="rounded-md px-2.5 py-1.5 text-xs font-medium text-slate-600 ring-1 ring-slate-200 transition hover:bg-slate-50"
+                  className="rounded-md px-2.5 py-1.5 text-xs font-medium text-brand-700 ring-1 ring-brand-200 transition hover:bg-brand-50"
                 >
                   Today
                 </button>
@@ -216,7 +216,7 @@ export function DashboardFilterBar({
                       to: todayYmdValue(),
                     })
                   }
-                  className="rounded-md px-2.5 py-1.5 text-xs font-medium text-slate-600 ring-1 ring-slate-200 transition hover:bg-slate-50"
+                  className="rounded-md px-2.5 py-1.5 text-xs font-medium text-brand-700 ring-1 ring-brand-200 transition hover:bg-brand-50"
                 >
                   Last 7 days
                 </button>
@@ -230,7 +230,7 @@ export function DashboardFilterBar({
                       to: todayYmdValue(),
                     })
                   }
-                  className="rounded-md px-2.5 py-1.5 text-xs font-medium text-slate-600 ring-1 ring-slate-200 transition hover:bg-slate-50"
+                  className="rounded-md px-2.5 py-1.5 text-xs font-medium text-brand-700 ring-1 ring-brand-200 transition hover:bg-brand-50"
                 >
                   Last 30 days
                 </button>

@@ -82,7 +82,7 @@ export function AppShell() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 print:bg-white">
+    <div className="min-h-screen bg-[#EEF5FF] print:bg-white">
       {/* Mobile drawer backdrop */}
       {drawerOpen ? (
         <div
@@ -128,13 +128,13 @@ function Sidebar({ items, admin, pendingBookings, open, onClose, onSignOut, sign
   return (
     <aside
       className={[
-        'fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-slate-200 bg-white print:hidden',
+        'fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-brand-100 bg-gradient-to-b from-white to-[#EEF5FF] print:hidden',
         'transition-transform duration-200 lg:translate-x-0',
         open ? 'translate-x-0' : '-translate-x-full',
       ].join(' ')}
       aria-label="Main navigation"
     >
-      <div className="flex h-16 shrink-0 items-center justify-between gap-2 border-b border-slate-200 px-5">
+      <div className="flex h-16 shrink-0 items-center justify-between gap-2 border-b border-brand-100 bg-white/80 px-5">
         <div className="flex items-center gap-2.5">
           <Logo className="h-8 w-8" />
           <span className="text-base font-semibold tracking-tight text-slate-900">{APP_NAME}</span>
@@ -163,7 +163,7 @@ function Sidebar({ items, admin, pendingBookings, open, onClose, onSignOut, sign
                   [
                     'group flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition',
                     isActive
-                      ? 'bg-brand-50 text-brand-700'
+                      ? 'bg-brand-600 text-white shadow-md shadow-brand-600/20'
                       : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900',
                   ].join(' ')
                 }
@@ -172,7 +172,7 @@ function Sidebar({ items, admin, pendingBookings, open, onClose, onSignOut, sign
                   <>
                     <item.icon
                       className={`h-5 w-5 shrink-0 ${
-                        isActive ? 'text-brand-600' : 'text-slate-400 group-hover:text-slate-500'
+                        isActive ? 'text-white' : 'text-slate-400 group-hover:text-brand-600'
                       }`}
                     />
                     {item.label}
@@ -189,7 +189,7 @@ function Sidebar({ items, admin, pendingBookings, open, onClose, onSignOut, sign
         </ul>
       </nav>
 
-      <div className="shrink-0 border-t border-slate-200 p-3">
+      <div className="shrink-0 border-t border-brand-100 bg-white/70 p-3">
         <div className="mb-2 flex items-center gap-3 rounded-lg px-2 py-2">
           <Avatar name={admin?.name} />
           <div className="min-w-0 flex-1">
@@ -228,7 +228,7 @@ function TopBar({
   signingOut,
 }) {
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-slate-200 bg-white/90 px-4 backdrop-blur sm:px-6 lg:px-8 print:hidden">
+    <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-brand-100 bg-gradient-to-r from-[#DCEBFF]/95 via-white/95 to-[#EEF5FF]/95 px-4 shadow-sm backdrop-blur sm:px-6 lg:px-8 print:hidden">
       <button
         type="button"
         onClick={onOpenDrawer}
@@ -322,7 +322,7 @@ function NotificationMenu({ data, loading, error, onRefresh }) {
       {open ? (
         <section
           id="admin-notifications"
-          className="absolute right-0 z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-xl bg-white p-4 shadow-lg ring-1 ring-slate-200"
+          className="absolute right-0 z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-brand-100 bg-white p-4 shadow-xl"
           aria-label="Notifications"
         >
           <div className="flex items-center justify-between gap-3">
@@ -393,7 +393,7 @@ function NotificationMenu({ data, loading, error, onRefresh }) {
 function Avatar({ name }) {
   return (
     <span
-      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-100 text-xs font-semibold text-brand-700"
+      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-100 text-xs font-semibold text-navy ring-1 ring-brand-200"
       aria-hidden="true"
     >
       {initialsOf(name)}

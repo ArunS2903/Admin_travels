@@ -10,13 +10,11 @@ import { Spinner } from './Spinner';
 
 const VARIANTS = {
   primary:
-    'bg-brand-600 text-white hover:bg-brand-700 focus-visible:outline-brand-600 disabled:bg-brand-300',
+    'bg-brand-600 text-white shadow-sm shadow-brand-600/20 hover:bg-brand-700 hover:shadow-md focus-visible:outline-brand-600 disabled:bg-brand-300',
   secondary:
-    'bg-white text-slate-700 ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus-visible:outline-slate-400 disabled:text-slate-400',
-  danger:
-    'bg-red-600 text-white hover:bg-red-700 focus-visible:outline-red-600 disabled:bg-red-300',
-  ghost:
-    'bg-transparent text-slate-600 hover:bg-slate-100 focus-visible:outline-slate-400 disabled:text-slate-400',
+    'bg-white text-navy ring-1 ring-inset ring-brand-200 hover:bg-brand-50 focus-visible:outline-brand-400 disabled:text-slate-400',
+  danger: 'bg-[#E63946] text-white hover:bg-red-700 focus-visible:outline-red-600 disabled:bg-red-300',
+  ghost: 'bg-transparent text-slate-600 hover:bg-brand-50 hover:text-navy focus-visible:outline-brand-400 disabled:text-slate-400',
 };
 
 const SIZES = {
@@ -44,7 +42,7 @@ export function Button({
       // Tells assistive tech the control is busy, not merely greyed out.
       aria-busy={loading || undefined}
       className={[
-        'inline-flex items-center justify-center rounded-lg font-semibold transition',
+        'inline-flex items-center justify-center rounded-xl font-semibold transition',
         'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2',
         'disabled:cursor-not-allowed',
         VARIANTS[variant] || VARIANTS.primary,

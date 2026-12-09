@@ -4,33 +4,31 @@ export default {
   theme: {
     extend: {
       colors: {
-        /**
-         * The brand ramp, built from the PP Travels & Cab logo.
-         *
-         * Hue 352 is the logo's dominant red (355) nudged toward its pink
-         * (335), so the ramp reads as the whole mark rather than one arc of
-         * it. The steps from 600 up are the ones that carry white text, and
-         * each clears WCAG AA: 600 is 5.21:1, 700 is 7.14:1.
-         *
-         * The logo's raw red (#fa1f32) is deliberately NOT used for buttons -
-         * it is only 3.95:1 against white, so labels on it would fail AA. It
-         * lives in `logo` below, for the decorative gradient where nothing
-         * has to be legible on top.
-         */
+        /** Admin interface palette: primary blue with accessible darker steps. */
         brand: {
-          50: '#fff0f2',
-          100: '#fee1e5',
-          200: '#fdc1c9',
-          300: '#fb98a5',
-          400: '#f86276',
-          500: '#f42f49',
-          600: '#d8102b',
-          700: '#b00f25',
-          800: '#8d1122',
-          900: '#731421',
+          50: '#EEF5FF',
+          100: '#DCEBFF',
+          200: '#BDD7FF',
+          300: '#93BFFF',
+          400: '#60A5FA',
+          500: '#327FE0',
+          600: '#1455B8',
+          700: '#12499D',
+          800: '#102D59',
+          900: '#0B2145',
         },
 
-        /** The exact colours sampled from the logo, for the brand gradient. */
+        navy: '#102D59',
+        sky: '#60A5FA',
+        slate: {
+          900: '#102D59',
+        },
+        red: {
+          600: '#E63946',
+          700: '#C62F3B',
+        },
+
+        /** The logo artwork remains separate from the interface palette. */
         logo: {
           orange: '#fd6a3e',
           red: '#fa1f32',
@@ -41,9 +39,7 @@ export default {
       },
 
       backgroundImage: {
-        // The logo's sweep: orange through red and pink into purple.
-        'brand-gradient':
-          'linear-gradient(135deg, #fd6a3e 0%, #fa1f32 28%, #f33685 58%, #e63199 78%, #9b3dbb 100%)',
+        'brand-gradient': 'linear-gradient(135deg, #102D59 0%, #1455B8 55%, #1B68C9 100%)',
       },
       fontFamily: {
         sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],

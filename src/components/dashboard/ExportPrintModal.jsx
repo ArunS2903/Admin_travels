@@ -42,11 +42,11 @@ export function ExportPrintModal({
       }}
     >
       <div
-        className="w-full max-w-xl overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-slate-200 animate-fade-in"
+        className="w-full max-w-xl overflow-hidden rounded-2xl border border-brand-100 bg-white shadow-2xl animate-fade-in"
         onClick={(event) => event.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-start justify-between gap-4 bg-gradient-to-r from-indigo-600 via-violet-600 to-purple-600 px-6 py-5 text-white">
+        <div className="flex items-start justify-between gap-4 bg-gradient-to-r from-[#102D59] via-[#1455B8] to-[#60A5FA] px-6 py-5 text-white">
           <div>
             <h2 id="export-print-modal-title" className="text-xl font-bold tracking-tight">
               Export / Print

@@ -142,7 +142,7 @@ export function OtpInput({
             'text-slate-900 shadow-sm ring-1 ring-inset',
             'focus:ring-2 focus:ring-inset focus:ring-brand-600',
             'disabled:bg-slate-50 disabled:text-slate-400',
-            error ? 'ring-red-400' : 'ring-slate-300',
+            error ? 'ring-red-400' : 'ring-brand-200',
             'sm:h-14 sm:text-2xl',
           ].join(' ')}
         />

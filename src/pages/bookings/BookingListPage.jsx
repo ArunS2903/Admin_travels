@@ -39,6 +39,7 @@ export function BookingListPage() {
   const [options, setOptions] = useState(DEFAULT_BOOKING_OPTIONS);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [busyBookingId, setBusyBookingId] = useState(null);
 
   // The raw text in the box, before debouncing into the URL.
   const [searchText, setSearchText] = useState(params.get('search') || '');
@@ -127,6 +128,22 @@ export function BookingListPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  async function handleQuickApproval(bookingId, status) {
+    setBusyBookingId(bookingId);
+    setError(null);
+    try {
+      await api.patch(`/admin/bookings/${bookingId}/status`, {
+        status,
+        note: status === 'Confirmed' ? 'Confirmed by admin.' : 'Rejected by admin.',
+      });
+      await load();
+    } catch (caught) {
+      setError(toApiError(caught));
+    } finally {
+      setBusyBookingId(null);
+    }
+  }
 
   const items = data?.items || [];
   const total = data?.total || 0;
@@ -251,7 +268,7 @@ export function BookingListPage() {
           />
         ) : (
           <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-100 text-sm">
+            <table className="admin-table min-w-full divide-y divide-slate-100 text-sm">
               <thead className="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
                 <tr>
                   <th className="px-5 py-3">Booking</th>
@@ -339,13 +356,35 @@ export function BookingListPage() {
                       {formatMoney(booking.amountDue ?? booking.displayFare, booking.currencySymbol)}
                     </td>
 
-                    <td className="px-5 py-3 text-right">
-                      <Link
-                        to={`/bookings/${booking.id}`}
-                        className="text-sm font-semibold text-brand-700 hover:underline"
-                      >
-                        Open
-                      </Link>
+                    <td className="px-5 py-3 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center gap-2">
+                        {booking.bookingStatus === 'Pending' ? (
+                          <>
+                            <button
+                              type="button"
+                              disabled={busyBookingId === booking.id}
+                              onClick={() => handleQuickApproval(booking.id, 'Confirmed')}
+                              className="rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                            >
+                              Confirm
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busyBookingId === booking.id}
+                              onClick={() => handleQuickApproval(booking.id, 'Cancelled')}
+                              className="rounded-md bg-rose-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+                            >
+                              Reject
+                            </button>
+                          </>
+                        ) : null}
+                        <Link
+                          to={`/bookings/${booking.id}`}
+                          className="text-sm font-semibold text-brand-700 hover:underline"
+                        >
+                          Open
+                        </Link>
+                      </div>
                     </td>
                   </tr>
                 ))}

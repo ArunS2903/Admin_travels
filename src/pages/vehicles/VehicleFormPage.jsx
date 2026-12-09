@@ -534,7 +534,7 @@ export function VehicleFormPage() {
                 onChange={(event) => update('description', event.target.value)}
                 disabled={saving}
                 placeholder="Clean sedan, good for city trips and airport runs."
-                className="block w-full rounded-lg border-0 bg-white px-3.5 py-2.5 text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 placeholder:text-slate-400 focus:ring-2 focus:ring-inset focus:ring-brand-600 disabled:bg-slate-50 sm:text-sm"
+                className="block w-full rounded-xl border-0 bg-white px-3.5 py-2.5 text-navy shadow-sm ring-1 ring-inset ring-brand-200 placeholder:text-slate-400 focus:ring-2 focus:ring-inset focus:ring-brand-600 disabled:bg-slate-50 sm:text-sm"
               />
             </div>
 
@@ -549,7 +549,7 @@ export function VehicleFormPage() {
                 onChange={(event) => update('features', event.target.value)}
                 disabled={saving}
                 placeholder={'AC\nBluetooth\nUSB charging'}
-                className="block w-full rounded-lg border-0 bg-white px-3.5 py-2.5 text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 placeholder:text-slate-400 focus:ring-2 focus:ring-inset focus:ring-brand-600 disabled:bg-slate-50 sm:text-sm"
+                className="block w-full rounded-xl border-0 bg-white px-3.5 py-2.5 text-navy shadow-sm ring-1 ring-inset ring-brand-200 placeholder:text-slate-400 focus:ring-2 focus:ring-inset focus:ring-brand-600 disabled:bg-slate-50 sm:text-sm"
               />
               <p className="mt-1.5 text-xs text-slate-500">
                 One per line. {featureList.length} feature{featureList.length === 1 ? '' : 's'}.
@@ -738,7 +738,7 @@ export function VehicleFormPage() {
             onChange={(event) => update('notes', event.target.value)}
             disabled={saving}
             placeholder="Servicing due in March. Spare key with the depot."
-            className="mt-4 block w-full rounded-lg border-0 bg-white px-3.5 py-2.5 text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 placeholder:text-slate-400 focus:ring-2 focus:ring-inset focus:ring-brand-600 disabled:bg-slate-50 sm:text-sm"
+            className="mt-4 block w-full rounded-xl border-0 bg-white px-3.5 py-2.5 text-navy shadow-sm ring-1 ring-inset ring-brand-200 placeholder:text-slate-400 focus:ring-2 focus:ring-inset focus:ring-brand-600 disabled:bg-slate-50 sm:text-sm"
           />
         </Card>
 

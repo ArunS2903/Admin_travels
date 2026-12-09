@@ -9,7 +9,7 @@ import { APP_NAME } from '../../lib/constants';
  */
 export function AuthLayout({ title, subtitle, children, footer, badge }) {
   return (
-    <div className="flex min-h-screen bg-slate-50">
+    <div className="flex min-h-screen bg-[#EEF5FF]">
       {/* Form column */}
       <div className="flex w-full flex-col justify-center px-5 py-10 sm:px-8 lg:w-[52%] lg:px-16">
         <div className="mx-auto w-full max-w-md">
@@ -34,11 +34,7 @@ export function AuthLayout({ title, subtitle, children, footer, badge }) {
         aria-hidden="true"
         className="relative hidden flex-1 flex-col justify-between overflow-hidden bg-brand-gradient p-14 lg:flex"
       >
-        {/*
-          The brand gradient runs through a bright orange, against which plain
-          white text measures only 2.9:1. This slight darkening lifts it past
-          5:1 across every stop while the logo's colours stay recognisable.
-        */}
+        {/* The deep blue overlay keeps white copy legible across the gradient. */}
         <div className="pointer-events-none absolute inset-0 bg-slate-900/25" />
 
         <div

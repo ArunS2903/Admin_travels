@@ -615,7 +615,7 @@ export function DriverFormPage() {
               onChange={(event) => update('address', event.target.value)}
               disabled={saving}
               placeholder="12, Gandhi Street, Ram Nagar"
-              className="block w-full rounded-lg border-0 bg-white px-3.5 py-2.5 text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 placeholder:text-slate-400 focus:ring-2 focus:ring-inset focus:ring-brand-600 disabled:bg-slate-50 sm:text-sm"
+              className="block w-full rounded-xl border-0 bg-white px-3.5 py-2.5 text-navy shadow-sm ring-1 ring-inset ring-brand-200 placeholder:text-slate-400 focus:ring-2 focus:ring-inset focus:ring-brand-600 disabled:bg-slate-50 sm:text-sm"
             />
           </div>
         </Card>
@@ -628,7 +628,7 @@ export function DriverFormPage() {
             onChange={(event) => update('notes', event.target.value)}
             disabled={saving}
             placeholder="Prefers airport runs. Night shifts only on weekends."
-            className="mt-4 block w-full rounded-lg border-0 bg-white px-3.5 py-2.5 text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 placeholder:text-slate-400 focus:ring-2 focus:ring-inset focus:ring-brand-600 disabled:bg-slate-50 sm:text-sm"
+            className="mt-4 block w-full rounded-xl border-0 bg-white px-3.5 py-2.5 text-navy shadow-sm ring-1 ring-inset ring-brand-200 placeholder:text-slate-400 focus:ring-2 focus:ring-inset focus:ring-brand-600 disabled:bg-slate-50 sm:text-sm"
           />
         </Card>
 
