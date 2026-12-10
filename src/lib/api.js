@@ -25,7 +25,9 @@ import axios from 'axios';
 const ACCESS_TOKEN_KEY = 'travels.admin.accessToken';
 const REFRESH_TOKEN_KEY = 'travels.admin.refreshToken';
 
-export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api/v1';
+export const API_BASE_URL =
+  import.meta.env.VITE_API_BASE_URL ||
+  (import.meta.env.DEV ? '/api/v1' : 'http://localhost:5000/api/v1');
 
 /** sessionStorage can throw in private mode, so every access is guarded. */
 function readStored(key) {

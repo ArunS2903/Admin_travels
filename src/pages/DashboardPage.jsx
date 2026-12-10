@@ -10,6 +10,7 @@ import {
   PrintableRevenueReport,
   RevenueReportSection,
 } from '../components/dashboard/RevenueReportSection';
+import { RevenueTrendChart } from '../components/dashboard/RevenueTrendChart';
 import { api, toApiError, unwrap } from '../lib/api';
 import { downloadRevenueExcel } from '../lib/excelExport';
 import { formatMoney, formatNumber, formatRelative } from '../lib/format';
@@ -198,12 +199,32 @@ export function DashboardPage() {
                 label={filter.mode === 'all' ? 'Total revenue' : `Revenue · ${periodLabel}`}
                 value={formatMoney(data?.revenue?.total, symbol)}
                 hint={
-                  data
-                    ? `${formatNumber(data.revenue.completedBookings)} completed · avg ${formatMoney(
-                        data.revenue.averageFare ?? 0,
-                        symbol
-                      )}`
-                    : null
+                  data ? (
+                    <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                      {data.revenue?.monthGrowth ? (
+                        <span
+                          className={`font-semibold ${
+                            data.revenue.monthGrowth.direction === 'up'
+                              ? 'text-emerald-600'
+                              : data.revenue.monthGrowth.direction === 'down'
+                                ? 'text-rose-600'
+                                : 'text-slate-500'
+                          }`}
+                        >
+                          {data.revenue.monthGrowth.direction === 'up'
+                            ? `+${data.revenue.monthGrowth.percent}%`
+                            : data.revenue.monthGrowth.direction === 'down'
+                              ? `-${Math.abs(data.revenue.monthGrowth.percent)}%`
+                              : '0%'}{' '}
+                          this month
+                        </span>
+                      ) : null}
+                      <span>
+                        {formatNumber(data.revenue.completedBookings)} completed · avg{' '}
+                        {formatMoney(data.revenue.averageFare ?? 0, symbol)}
+                      </span>
+                    </span>
+                  ) : null
                 }
                 tone="green"
                 loading={loading}
@@ -294,6 +315,12 @@ export function DashboardPage() {
 
             {data && !loading ? (
               <>
+                <RevenueTrendChart
+                  initialTrend={data.revenueTrend}
+                  filter={filter}
+                  currencySymbol={symbol}
+                />
+
                 <RevenueReportSection data={data} />
 
                 {/*

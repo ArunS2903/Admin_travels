@@ -198,6 +198,12 @@ export function BookingDetailPage() {
             <dl className="mt-5 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
               <Row label="Booking ID" value={booking.bookingCode} />
               <Row label="Booked on" value={formatDateTime(booking.createdAt)} />
+              {booking.source === 'call_order' ? (
+                <Row label="Source" value="Call Order Booking" />
+              ) : null}
+              {booking.pickupTime ? (
+                <Row label="Pickup time" value={booking.pickupTime} />
+              ) : null}
 
               {booking.hire ? (
                 <>

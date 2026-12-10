@@ -21,6 +21,7 @@ const NAV_ITEMS = [
   { to: '/vehicles', label: 'Vehicles', icon: IconCar },
   { to: '/drivers', label: 'Drivers', icon: IconDriver },
   { to: '/bookings', label: 'Bookings', icon: IconTicket },
+  { to: '/call-bookings', label: 'Call Order Booking', icon: IconPhoneBooking },
   { to: '/customers', label: 'Customers', icon: IconUsers },
   { to: '/activity', label: 'Activity Logs', icon: IconActivity },
   // Rendered only for a super_admin; the backend enforces this regardless.
@@ -530,6 +531,26 @@ function IconBell({ className }) {
         strokeWidth="1.7"
         strokeLinecap="round"
         strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function IconPhoneBooking({ className }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <path
+        d="M5.5 4.5h3l1.5 4-2 1.5a11 11 0 0 0 6 6l1.5-2 4 1.5v3a1.5 1.5 0 0 1-1.6 1.5A15.5 15.5 0 0 1 4 6.1 1.5 1.5 0 0 1 5.5 4.5Z"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M14.5 5.5h5M17 3v5"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
       />
     </svg>
   );

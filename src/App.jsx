@@ -17,6 +17,7 @@ import { DriverListPage } from './pages/drivers/DriverListPage';
 import { DriverFormPage } from './pages/drivers/DriverFormPage';
 import { BookingListPage } from './pages/bookings/BookingListPage';
 import { BookingDetailPage } from './pages/bookings/BookingDetailPage';
+import { CallOrderBookingPage } from './pages/callBookings/CallOrderBookingPage';
 import { AdminUsersPage } from './pages/admins/AdminUsersPage';
 
 /**
@@ -77,6 +78,7 @@ export default function App() {
               */}
               <Route path="bookings" element={<BookingListPage />} />
               <Route path="bookings/:bookingId" element={<BookingDetailPage />} />
+              <Route path="call-bookings" element={<CallOrderBookingPage />} />
 
               <Route
                 path="customers"

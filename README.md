@@ -617,7 +617,7 @@ cp .env.example .env
 `.env` holds two values, both of them public:
 
 ```ini
-VITE_API_BASE_URL=http://localhost:5000/api/v1
+VITE_API_BASE_URL=/api/v1
 VITE_APP_NAME=Travels Admin
 ```
 
@@ -677,6 +677,13 @@ page redirects to it until you are signed in.
 The dev server is pinned to port **5174** with `strictPort`, because 5173 is
 already listed in the backend's `CORS_ORIGINS` for other tooling. A clash fails
 loudly rather than silently moving to a port the backend would reject.
+
+The Vite dev server proxies `/api` and `/uploads` to the backend on
+`127.0.0.1:5000`. This also lets a Cloudflare Tunnel expose the admin panel:
+the browser calls the tunnel's own origin, and Vite forwards the request to the
+backend on the machine running Vite. Keep the backend running alongside Vite.
+Do not set the browser API URL to `http://localhost:5000` for a remote user;
+their browser would look for a backend on their own computer.
 
 ---
 
