@@ -81,4 +81,4 @@ export const CUSTOMER_STATUS_TONE = {
   deletion_requested: 'amber',
 };
 
-export const APP_NAME = import.meta.env.VITE_APP_NAME || 'PP Travels & Cab';
+export const APP_NAME = import.meta.env.VITE_APP_NAME || 'PP Track';

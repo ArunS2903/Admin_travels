@@ -361,7 +361,7 @@ function formatIsoDate(value) {
  * Formats the `/admin/dashboard/report` payload into a 3-sheet Excel workbook
  * and triggers a browser file download.
  */
-export function downloadRevenueExcel(report, { appName = 'PP Travels & Cab' } = {}) {
+export function downloadRevenueExcel(report, { appName = 'PP Track' } = {}) {
   const summary = report?.summary || {};
   const filter = report?.filter || {};
   const breakdown = report?.breakdown || {};

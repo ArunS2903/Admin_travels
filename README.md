@@ -532,27 +532,26 @@ Creating and editing handle photos differently, deliberately:
   server's response replaces local state - so the displayed order is always the
   server's, never an optimistic guess that could drift from it.
 
-If an upload succeeds but the save then fails, the uploaded files are deleted
-again. Without that, an admin retrying a failed save would leave orphans in
-Cloudinary every time.
+If an image upload succeeds but the vehicle save then fails, the uploaded image
+assets are deleted again, avoiding orphaned database records or provider files.
 
 ### Storage
 
 `STORAGE_PROVIDER` in `backend/.env`:
 
-- `local` (the default) writes to `backend/uploads` and serves it over HTTP.
-  Development only: files vanish on a container redeploy and are not shared
-  between instances. Set `STORAGE_PUBLIC_BASE_URL` to a LAN address if a
-  physical phone needs to load them.
+- `database` (the default) stores vehicle image bytes in MongoDB. The API serves
+  them to the admin panel and customer app; no image files are written locally.
+- `local` writes to `backend/uploads` and serves files over HTTP. Development
+  only: files vanish on a container redeploy and are not shared between
+  instances.
 - `cloudinary` uploads and stores only the returned secure URL. Needs
   `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET`.
   It is called over its REST API with a signed request rather than through the
   `cloudinary` package, for the same reason the mailer speaks SMTP directly:
   one endpoint is not worth a dependency.
 
-Deletion goes through the provider that **wrote** the file, not the one
-configured now, so a deployment that moved from local to Cloudinary can still
-clean up its old local files.
+Deletion goes through the provider that stored the image, so switching storage
+providers does not break cleanup of existing images.
 
 ### API
 
@@ -592,7 +591,7 @@ Customer-facing, added at the same time: `GET /vehicles` and
 | Click the star on a photo | It becomes the cover |
 | Delete the cover photo | Another is promoted automatically |
 | Use the arrows to reorder | The new order survives a reload |
-| Delete the vehicle | Its photo files are removed from storage too |
+| Delete the vehicle | Its photo assets are removed from storage too |
 | Search a partial plate, e.g. `AB12` | Matches |
 | Untick "Visible in the customer app" | Public `GET /vehicles/:id` 404s; the admin still sees it |
 

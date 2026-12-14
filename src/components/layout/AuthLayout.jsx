@@ -85,20 +85,17 @@ export function AuthLayout({ title, subtitle, children, footer, badge }) {
 }
 
 /**
- * The PP Travels & Cab mark, from public/logo.png.
+ * The PP Track logo, from public/pp-track-logo.jpeg.
  *
  * `alt=""` and `aria-hidden` because every place this appears already has the
  * business name in text beside it - announcing the logo too would just read
  * the name twice.
  *
- * The artwork has a white background rather than transparency, so it sits on a
- * white rounded tile; that keeps it from showing a pale square against the
- * page.
  */
 export function Logo({ className = 'h-9 w-9' }) {
   return (
     <img
-      src="/logo-mark.png"
+      src="/pp-track-logo.jpeg"
       alt=""
       aria-hidden="true"
       className={`shrink-0 object-contain ${className}`}
