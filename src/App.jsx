@@ -9,7 +9,7 @@ import { VerifyOtpPage } from './pages/auth/VerifyOtpPage';
 import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage';
 import { ResetPasswordPage } from './pages/auth/ResetPasswordPage';
 import { DashboardPage } from './pages/DashboardPage';
-import { ComingSoonPage, NotFoundPage } from './pages/ComingSoonPage';
+import { NotFoundPage } from './pages/ComingSoonPage';
 
 import { VehicleListPage } from './pages/vehicles/VehicleListPage';
 import { VehicleFormPage } from './pages/vehicles/VehicleFormPage';
@@ -18,6 +18,8 @@ import { DriverFormPage } from './pages/drivers/DriverFormPage';
 import { BookingListPage } from './pages/bookings/BookingListPage';
 import { BookingDetailPage } from './pages/bookings/BookingDetailPage';
 import { CallOrderBookingPage } from './pages/callBookings/CallOrderBookingPage';
+import { CustomerListPage } from './pages/customers/CustomerListPage';
+import { ActivityLogsPage } from './pages/activity/ActivityLogsPage';
 import { AdminUsersPage } from './pages/admins/AdminUsersPage';
 
 /**
@@ -80,36 +82,14 @@ export default function App() {
               <Route path="bookings/:bookingId" element={<BookingDetailPage />} />
               <Route path="call-bookings" element={<CallOrderBookingPage />} />
 
-              <Route
-                path="customers"
-                element={
-                  <ComingSoonPage
-                    title="Customers"
-                    description="Everyone using the mobile app."
-                    planned={[
-                      'Last login and total bookings per customer',
-                      'Block and unblock an account',
-                      'Search, sorting and pagination',
-                    ]}
-                  />
-                }
-              />
-
-              <Route
-                path="activity"
-                element={
-                  <ComingSoonPage
-                    title="Activity Logs"
-                    description="How many customers use the app, and what they do."
-                    planned={[
-                      'Cards for registrations and active customers',
-                      'Log table with action, time, IP and platform',
-                      'Filters by date range, action and customer',
-                      'A 30-day chart of active customers and new signups',
-                    ]}
-                  />
-                }
-              />
+              {/*
+                Customers and Activity Logs. Both read the same `/admin/customers`
+                list - Activity Logs narrows it to recent sign-ins - so the two
+                pages can never disagree about the same person, and the customer
+                detail dialog is shared between them.
+              */}
+              <Route path="customers" element={<CustomerListPage />} />
+              <Route path="activity" element={<ActivityLogsPage />} />
 
               {/*
                 Admin Users. The guard here is a convenience - it keeps the

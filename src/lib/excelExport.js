@@ -358,6 +358,44 @@ function formatIsoDate(value) {
 }
 
 /**
+ * Builds a workbook from `{ name, rows }[]` and hands it to the browser.
+ *
+ * Factored out of `downloadRevenueExcel` so the Customers and Activity Logs
+ * pages export through the same writer rather than each growing their own: the
+ * file a reader opens should look the same whichever page produced it, and a
+ * second implementation of the blob/anchor dance is a second place for a
+ * leaked object URL to live.
+ */
+export function downloadXlsx(sheets, filename) {
+  const bytes = buildXlsxBytes(sheets);
+  const blob = new Blob([bytes], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  });
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename.endsWith('.xlsx') ? filename : `${filename}.xlsx`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** The styled header row every exported table starts with. */
+export function sheetHeader(labels) {
+  return headerRow(labels);
+}
+
+/** Today's date as `YYYY-MM-DD`, for an export filename. */
+export function exportDateSlug() {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${now.getFullYear()}-${month}-${day}`;
+}
+
+/**
  * Formats the `/admin/dashboard/report` payload into a 3-sheet Excel workbook
  * and triggers a browser file download.
  */

@@ -6,9 +6,10 @@ import { Pagination } from '../../components/ui/Pagination';
 import { SelectField, TextField } from '../../components/ui/Field';
 import { Alert, Badge, EmptyState, ErrorState } from '../../components/ui/Feedback';
 import { SectionSpinner } from '../../components/ui/Spinner';
+import { AdminAuditLog } from './AdminAuditLog';
 import { useAuth } from '../../auth/AuthContext';
 import { api, toApiError, unwrap } from '../../lib/api';
-import { formatDateTime, formatRelative } from '../../lib/format';
+import { formatDate, formatDateTime, formatNumber, formatRelative } from '../../lib/format';
 import {
   ADMIN_ROLE,
   ADMIN_ROLE_LABELS,
@@ -34,6 +35,12 @@ import {
  * demote or delete the last active super admin, and refuses to let anyone act
  * on their own account; this page simply does not offer those buttons, so the
  * refusal is rarely reached.
+ *
+ * Beneath the two tables sits the admin activity log - every privileged action
+ * taken in the panel. It is here rather than on the Activity Logs page because
+ * that page is about customer usage and is readable by any admin, while a
+ * record of colleagues' actions is super-admin only. The two logs are also
+ * different collections for that reason.
  */
 export function AdminUsersPage() {
   const { admin: currentAdmin } = useAuth();
@@ -41,6 +48,7 @@ export function AdminUsersPage() {
 
   const [accounts, setAccounts] = useState(null);
   const [invites, setInvites] = useState(null);
+  const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [notice, setNotice] = useState(null);
@@ -48,16 +56,19 @@ export function AdminUsersPage() {
 
   const [searchText, setSearchText] = useState(params.get('search') || '');
 
-  const query = useMemo(
-    () => ({
+  const query = useMemo(() => {
+    const search = (params.get('search') || '').trim();
+    const status = params.get('status');
+    const role = params.get('role');
+
+    return {
       page: Number(params.get('page')) || 1,
       limit: Number(params.get('limit')) || 20,
-      search: params.get('search') || '',
-      status: params.get('status') || '',
-      role: params.get('role') || '',
-    }),
-    [params]
-  );
+      ...(search ? { search } : {}),
+      ...(status ? { status } : {}),
+      ...(role ? { role } : {}),
+    };
+  }, [params]);
 
   const setFilter = useCallback(
     (patch) => {
@@ -85,14 +96,16 @@ export function AdminUsersPage() {
     setError(null);
 
     try {
-      // Both tables in parallel: they are independent, and loading them one
-      // after the other would double the time the page spends empty.
-      const [accountsData, invitesData] = await Promise.all([
+      // All three in parallel: they are independent, and loading them one
+      // after the other would treble the time the page spends empty.
+      const [accountsData, invitesData, statsData] = await Promise.all([
         api.get('/admin/users', { params: query }).then(unwrap),
         api.get('/admin/users/invites', { params: { limit: 50 } }).then(unwrap),
+        api.get('/admin/users/stats').then(unwrap),
       ]);
       setAccounts(accountsData);
       setInvites(invitesData);
+      setStats(statsData);
     } catch (requestError) {
       setError(toApiError(requestError));
     } finally {
@@ -160,19 +173,85 @@ export function AdminUsersPage() {
         </Alert>
       ) : null}
 
+      {/*
+        Two rows: what the accounts are, then how they are being used. The
+        first row's "Inactive" is pending plus blocked - every account that
+        exists but cannot reach the panel - and the two are broken out beside
+        it, because a pending account needs a decision while a blocked one has
+        already had one.
+      */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatTile label="Accounts" value={counts.total ?? 0} />
         <StatTile
-          label="Awaiting approval"
-          value={counts.pending ?? 0}
-          hint={counts.pending ? 'Needs a decision' : 'Nothing waiting'}
-          tone={counts.pending ? 'amber' : 'brand'}
+          label="Total admin users"
+          value={formatNumber(stats?.total ?? counts.total)}
+          hint={
+            stats
+              ? `${formatNumber(stats.byRole.superAdmin)} super admin${
+                  stats.byRole.superAdmin === 1 ? '' : 's'
+                }, ${formatNumber(stats.byRole.admin)} admin${stats.byRole.admin === 1 ? '' : 's'}`
+              : 'Registered accounts'
+          }
+          loading={loading && !stats}
         />
-        <StatTile label="Active" value={counts.active ?? 0} />
+        <StatTile
+          label="Active admins"
+          value={formatNumber(stats?.active ?? counts.active)}
+          hint="Can sign in now"
+          tone="green"
+          loading={loading && !stats}
+        />
+        <StatTile
+          label="Inactive admins"
+          value={formatNumber(stats?.inactive ?? 0)}
+          hint={
+            stats
+              ? `${formatNumber(stats.pending)} awaiting approval, ${formatNumber(
+                  stats.blocked
+                )} blocked`
+              : 'Pending or blocked'
+          }
+          tone={stats?.inactive ? 'amber' : 'slate'}
+          loading={loading && !stats}
+        />
         <StatTile
           label="Open invitations"
-          value={invites?.counts?.pending ?? 0}
+          value={formatNumber(invites?.counts?.pending ?? 0)}
           hint="Addresses that may sign up"
+          loading={loading && !invites}
+        />
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatTile
+          label="Awaiting approval"
+          value={formatNumber(stats?.pending ?? counts.pending)}
+          hint={stats?.pending ? 'Needs a decision' : 'Nothing waiting'}
+          tone={stats?.pending ? 'amber' : 'slate'}
+          loading={loading && !stats}
+        />
+        <StatTile
+          label="Signed in today"
+          value={formatNumber(stats?.signedInToday ?? 0)}
+          hint={`${formatNumber(stats?.signedIn7Days ?? 0)} in the last 7 days`}
+          loading={loading && !stats}
+        />
+        <StatTile
+          label="Never signed in"
+          value={formatNumber(stats?.neverSignedIn ?? 0)}
+          hint="Accounts that have never opened a session"
+          tone={stats?.neverSignedIn ? 'amber' : 'slate'}
+          loading={loading && !stats}
+        />
+        <StatTile
+          label="No mobile number"
+          value={formatNumber(stats?.withoutPhone ?? 0)}
+          hint={
+            stats?.lockedOut
+              ? `${formatNumber(stats.lockedOut)} locked out by failed sign-ins`
+              : 'Admins with no contact number on file'
+          }
+          tone={stats?.withoutPhone ? 'amber' : 'slate'}
+          loading={loading && !stats}
         />
       </div>
 
@@ -241,8 +320,10 @@ export function AdminUsersPage() {
               <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
                 <tr>
                   <th className="px-5 py-3 font-semibold">Person</th>
+                  <th className="px-5 py-3 font-semibold">Mobile</th>
                   <th className="px-5 py-3 font-semibold">Role</th>
                   <th className="px-5 py-3 font-semibold">Status</th>
+                  <th className="px-5 py-3 font-semibold">Registered</th>
                   <th className="px-5 py-3 font-semibold">Last signed in</th>
                   <th className="px-5 py-3 text-right font-semibold">Actions</th>
                 </tr>
@@ -266,6 +347,15 @@ export function AdminUsersPage() {
                         row.id,
                         () => api.patch(`/admin/users/${row.id}/role`, { role }),
                         `${row.username} is now ${ADMIN_ROLE_LABELS[role].toLowerCase()}.`
+                      )
+                    }
+                    onContact={(phone) =>
+                      run(
+                        row.id,
+                        () => api.patch(`/admin/users/${row.id}/contact`, { phone }),
+                        phone
+                          ? `Mobile number saved for ${row.username}.`
+                          : `Mobile number removed from ${row.username}.`
                       )
                     }
                     onDelete={() =>
@@ -293,12 +383,15 @@ export function AdminUsersPage() {
               page={accounts.pagination.page}
               limit={accounts.pagination.limit}
               total={accounts.pagination.total}
+              hasMore={accounts.pagination.page < accounts.pagination.totalPages}
               onPage={(page) => setFilter({ page })}
               busy={loading}
             />
           </div>
         ) : null}
       </Card>
+
+      <AdminAuditLog />
     </div>
   );
 }
@@ -470,11 +563,20 @@ function InviteStatusBadge({ invite }) {
   return <Badge tone="brand">Awaiting sign-up</Badge>;
 }
 
-function AccountRow({ row, isSelf, busy, onStatus, onRole, onDelete }) {
+function AccountRow({ row, isSelf, busy, onStatus, onRole, onContact, onDelete }) {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [editingPhone, setEditingPhone] = useState(false);
+  const [phoneDraft, setPhoneDraft] = useState(row.phone || '');
 
   const isPending = row.status === ADMIN_STATUS.PENDING;
   const isBlocked = row.status === ADMIN_STATUS.BLOCKED;
+
+  function savePhone() {
+    const trimmed = phoneDraft.trim();
+    // An emptied box means "remove the number", which the API takes as null.
+    onContact(trimmed === '' ? null : trimmed);
+    setEditingPhone(false);
+  }
 
   return (
     <tr className={busy ? 'opacity-60' : undefined}>
@@ -489,6 +591,59 @@ function AccountRow({ row, isSelf, busy, onStatus, onRole, onDelete }) {
         {!row.isEmailVerified ? (
           <p className="mt-1 text-xs text-amber-700">Email not verified yet</p>
         ) : null}
+      </td>
+
+      {/*
+        The mobile number. It is a contact detail, not a credential - nothing is
+        sent to it and no sign-in uses it - so it is editable in place by any
+        super admin, including on their own row, and the column says "Mobile"
+        rather than implying it has been verified.
+      */}
+      <td className="px-5 py-3.5">
+        {editingPhone ? (
+          <div className="flex items-center gap-1.5">
+            <input
+              type="tel"
+              value={phoneDraft}
+              onChange={(event) => setPhoneDraft(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') savePhone();
+                if (event.key === 'Escape') {
+                  setPhoneDraft(row.phone || '');
+                  setEditingPhone(false);
+                }
+              }}
+              placeholder="+919876543210"
+              className="w-36 rounded-lg border-0 px-2 py-1 text-sm text-slate-900 ring-1 ring-inset ring-brand-200 placeholder:text-slate-400 focus:ring-2 focus:ring-inset focus:ring-brand-500"
+              aria-label={`Mobile number for ${row.username}`}
+            />
+            <button
+              type="button"
+              onClick={savePhone}
+              className="rounded-lg px-1.5 py-1 text-xs font-semibold text-brand-700 hover:bg-brand-50"
+            >
+              Save
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setPhoneDraft(row.phone || '');
+                setEditingPhone(false);
+              }}
+              className="rounded-lg px-1.5 py-1 text-xs text-slate-500 hover:bg-slate-100"
+            >
+              Cancel
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setEditingPhone(true)}
+            className="text-left text-sm text-slate-700 hover:text-brand-700 hover:underline"
+          >
+            {row.phone || <span className="text-slate-400">Add a number</span>}
+          </button>
+        )}
       </td>
 
       <td className="px-5 py-3.5">
@@ -509,7 +664,19 @@ function AccountRow({ row, isSelf, busy, onStatus, onRole, onDelete }) {
       </td>
 
       <td className="px-5 py-3.5 text-slate-600">
-        {row.lastLoginAt ? formatRelative(row.lastLoginAt) : 'Never'}
+        <p>{formatDate(row.createdAt)}</p>
+        <p className="mt-0.5 text-xs text-slate-400">{formatRelative(row.createdAt)}</p>
+      </td>
+
+      <td className="px-5 py-3.5 text-slate-600">
+        {row.lastLoginAt ? (
+          <>
+            <p>{formatRelative(row.lastLoginAt)}</p>
+            <p className="mt-0.5 text-xs text-slate-400">{formatDateTime(row.lastLoginAt)}</p>
+          </>
+        ) : (
+          <Badge tone="amber">Never</Badge>
+        )}
       </td>
 
       <td className="px-5 py-3.5">

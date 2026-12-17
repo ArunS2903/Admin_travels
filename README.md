@@ -29,10 +29,10 @@ app immediately.
 | **Booking status + SMS** - every status change texts the customer | **Done** |
 | **Admin Users** - email invitations, approve / block / delete, roles | **Done** |
 | **Customer sign-in statistics** on the dashboard | **Done** |
-| Customers, Activity Logs | Routed, not built yet |
-
-The unbuilt pages are reachable from the sidebar and explain what they will do,
-so "not built yet" is never confused with "no data".
+| **Customers** - the register, booking totals, block / unblock, Excel export | **Done** |
+| **Activity Logs** - active-customer counts, daily chart, the log, Excel export | **Done** |
+| **Admin activity log** - the audit trail, on Admin Users | **Done** |
+| **Admin mobile numbers** - optional at sign-up, editable in the panel | **Done** |
 
 > **Payment actions are backend-only so far.** `verify`, `reject` and `collect`
 > are implemented, tested and documented below; the buttons that call them from
@@ -537,21 +537,9 @@ assets are deleted again, avoiding orphaned database records or provider files.
 
 ### Storage
 
-`STORAGE_PROVIDER` in `backend/.env`:
-
-- `database` (the default) stores vehicle image bytes in MongoDB. The API serves
-  them to the admin panel and customer app; no image files are written locally.
-- `local` writes to `backend/uploads` and serves files over HTTP. Development
-  only: files vanish on a container redeploy and are not shared between
-  instances.
-- `cloudinary` uploads and stores only the returned secure URL. Needs
-  `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET`.
-  It is called over its REST API with a signed request rather than through the
-  `cloudinary` package, for the same reason the mailer speaks SMTP directly:
-  one endpoint is not worth a dependency.
-
-Deletion goes through the provider that stored the image, so switching storage
-providers does not break cleanup of existing images.
+Vehicle images are stored in MongoDB and served by the API, so new uploads do
+not create files under `backend/uploads`. Deletion still cleans up images
+created by older storage configurations.
 
 ### API
 
@@ -594,6 +582,201 @@ Customer-facing, added at the same time: `GET /vehicles` and
 | Delete the vehicle | Its photo assets are removed from storage too |
 | Search a partial plate, e.g. `AB12` | Matches |
 | Untick "Visible in the customer app" | Public `GET /vehicles/:id` 404s; the admin still sees it |
+
+---
+
+## Customers and Activity Logs
+
+Two pages over the same data, answering different questions. **Customers** is
+the register - who has signed up, how to reach them, what they have booked.
+**Activity Logs** is usage - who is still opening the app, and what they did.
+
+### "Active" means two things, and both are shown
+
+This is the single most important thing to understand about these pages, and
+the thing most likely to be mistaken for a bug.
+
+| Figure | What it counts | Where it comes from |
+| --- | --- | --- |
+| **Active accounts** | Accounts that are not blocked | `customers.status` |
+| **Active in 7 / 30 days** | Accounts that have actually signed in recently | `customers.lastLoginAt` |
+| **Active customers** (chart) | Distinct customers seen in the log that day | `activitylogs` |
+
+A blocked customer can still be "active in 7 days"; a customer who registered a
+year ago and never came back is still an "active account". Keeping them
+separate is the point - collapsing them into one "active customers" number
+would be wrong whichever definition won.
+
+The cards count from `lastLoginAt` rather than from the log on purpose. The log
+is **best-effort**: a failed write never fails a customer's request, and old
+rows are prunable, so a headline count taken from it would drift downward over
+time. The chart's active line has to be log-derived, because `lastLoginAt`
+remembers only the most recent sign-in and cannot reconstruct a past day. Both
+bases are stated on screen.
+
+### The summary strip does not follow the filter
+
+On **Customers**, the tiles count the whole register even while the table is
+filtered: they answer "how many customers do we have", and a strip that moved
+with the filter would only report the filter back at the reader. How many rows
+matched is on the line under the filters and in the pager.
+
+On **Activity Logs**, the badges under the log filters do the opposite - they
+describe the filtered result set ("of these 412 rows, 300 are sign-ins"), and
+say so. A filtered table under unfiltered breakdowns would not add up.
+
+### Two separate logs
+
+| Collection | What it holds | Who can read it |
+| --- | --- | --- |
+| `activitylogs` | What customers do in the app | Any signed-in admin |
+| `adminauditlogs` | What admins do in the panel | Super admin only |
+
+They are separate collections rather than one filtered table for two reasons:
+the Activity Logs page is about customer usage and would be noisy with staff
+actions, and an audit trail of privileged actions wants different retention
+from analytics data. The admin trail is rendered at the bottom of **Admin
+Users**, where its super-admin guard already applies.
+
+Nothing updates or deletes an audit row, and the page has no action column: a
+trail that can be corrected from the screen it describes is not a trail. Each
+row carries a copy of the admin's name, so an action still has an author after
+that author's account is deleted - the same reason a customer activity row
+keeps the customer's name and number.
+
+### What customer actions are recorded
+
+`register`, `login`, `logout`, `booking_created`, `booking_cancelled`,
+`profile_updated`, `password_changed` - written from the customer-facing
+controllers through `services/activityLog.service.js`, which swallows its own
+errors so a log write can never fail a booking.
+
+Metadata is passed through a redactor that drops any key whose name looks like
+a secret, so a careless call site cannot put a password, an OTP code or a token
+into the database. A profile update records *which* fields changed, never their
+new values - otherwise the row would carry the customer's new phone number and
+email address.
+
+### Blocking a customer
+
+Blocking bumps `tokenVersion` **and** revokes the account's refresh tokens. The
+first stops the access token it is holding from verifying on its next request
+rather than at the end of its fifteen minutes; the second stops the app quietly
+minting a new one. Without both, a blocked customer could keep booking.
+
+Blocking is **not** restricted to a super admin. An ordinary admin fielding
+calls is the person who needs it, and every use is written to the audit trail
+with their name, their IP and the reason they gave.
+
+Reactivating a customer also withdraws a pending deletion request, which is why
+that is a deliberate action rather than a side effect of anything else.
+
+### The admin mobile number
+
+Admin accounts had no phone field: an admin signs in with a username or an
+email address, and nothing is ever sent to them by SMS. One was added, because
+"who do I ring about this booking" is a real question and the panel could not
+answer it.
+
+It is deliberately **a contact detail, not a credential**:
+
+- **Optional.** Demanding one to create an account would block a colleague who
+  only has a desk phone. Existing accounts keep working with none.
+- **Not verified, and not claimed to be.** No code is sent to it and no sign-in
+  path uses it, so the column is headed "Mobile" rather than implying it has
+  been proven.
+- **Not unique.** Two colleagues sharing an office number is not a conflict
+  worth refusing, so there is no index on it.
+- **Editable on one's own row,** unlike status and role, which a super admin
+  may never apply to themselves. Changing a number is not a privilege change -
+  but it is still audited, since that number is how someone would be reached.
+
+Stored in E.164 (`+919876543210`) to match the customer's, so one person can
+read both collections without translating between formats. Spaces, dashes and
+brackets are stripped - that is how a number is pasted out of a contact list -
+but a missing country code is an error rather than a guess, because guessing
+one would quietly store an unreachable number.
+
+### API
+
+| Method | Path | Purpose | Role |
+| --- | --- | --- | --- |
+| GET | `/admin/customers` | The register: search, status, usage filters, sorting, pagination | Admin |
+| GET | `/admin/customers/:id` | One customer with bookings, addresses and activity | Admin |
+| GET | `/admin/customers/:id/activity` | That customer's log | Admin |
+| PATCH | `/admin/customers/:id/status` | Block (`suspended`) or unblock (`active`) | Admin |
+| GET | `/admin/activity` | The customer activity log, filtered and paged | Admin |
+| GET | `/admin/activity/stats` | Active-customer cards and the `?days=` chart series | Admin |
+| GET | `/admin/users/stats` | Admin account counts: active, inactive, never signed in | Super admin |
+| GET | `/admin/users/audit` | The admin audit trail | Super admin |
+| PATCH | `/admin/users/:id/contact` | Set (`phone`) or clear (`null`) the mobile number | Super admin |
+
+`GET /admin/customers` takes `activeWithin=<days>` and `neverLoggedIn=true`.
+They are opposites, and asking for both is rejected with
+`CONTRADICTORY_FILTERS` rather than silently returning nothing - the error says
+which filter to drop.
+
+The **Active customers** table on Activity Logs is `GET /admin/customers` with
+`activeWithin` and `sortBy=lastLoginAt`, not a second endpoint. One definition
+of a customer row means that table and the Customers page can never disagree
+about the same person.
+
+### The chart
+
+Two series on one axis: **active customers** and **new registrations**. Both
+are counts of *people*, so they share an axis honestly. Sign-ins and bookings
+are counts of *events* - one customer can produce eight in a day - and plotting
+those on the same axis would make a single busy customer look like a crowd, so
+they are in the tooltip instead.
+
+The two series colours (`#1455B8`, `#C2410C`) are 25 Delta E apart under
+protanopia and deuteranopia; a second blue, or blue and green, would collapse
+together for a colour-blind reader. Both lines are also named in the legend and
+in a "View as a table" disclosure, so identity is never carried by colour
+alone. Days with no activity are zeros in the series, not gaps - otherwise a
+quiet week renders as a line that skips from Monday to Friday.
+
+### Excel export
+
+Both pages export the **whole filtered set**, not the visible page, by
+re-requesting it in batches. A spreadsheet of twenty rows out of twelve hundred
+is a trap, because it looks complete. Each workbook carries a summary sheet
+with the counts and the basis they were computed on.
+
+### Testing it
+
+| Step | Expected |
+| --- | --- |
+| Open Customers with no filters | Total matches the dashboard's customer count |
+| Filter to "Blocked" | Table narrows; the tiles still show the whole register |
+| Read the line under the filters | Says how many of the total matched |
+| Search a number with brackets, e.g. `+91 (900) 000-0001` | Matches; no server error |
+| Search `a.b` | Does not match `axb` |
+| Filter "Never signed in" | Only accounts with no `lastLoginAt`; they show an amber badge |
+| Request `?activeWithin=7&neverLoggedIn=true` by hand | 400 `CONTRADICTORY_FILTERS` |
+| Sort by "Most recently active" | Customers with no sign-in sort last |
+| Open a customer | Account, bookings, addresses and recent activity in one request |
+| Block a customer | They are signed out of the app at once and cannot book |
+| Block the same customer again | 409 `CUSTOMER_STATUS_UNCHANGED` |
+| Unblock a customer who asked for deletion | The request is withdrawn with it |
+| Check Admin Users as a super admin | The block appears in the audit trail with your name and IP |
+| Open Activity Logs | "Active today" matches the number of customers with a sign-in since midnight |
+| Switch the chart to 7 days | Seven points, including today and days with nothing |
+| Hover a day | Active customers, registrations, sign-ins and bookings for it |
+| Open "View as a table" | The same numbers as the chart |
+| Filter the log by action | The badges under the filters describe the filtered rows |
+| Click a customer name in the log | The same detail dialog as on Customers |
+| Look at a log row for a deleted account | Still shows the name and number it was written with |
+| Export either page while filtered | Every matching row, not just the visible page |
+| Open `/admin/users/audit` as an ordinary admin | 403 `INSUFFICIENT_ROLE` |
+| Open `/admin/activity` as an ordinary admin | 200 - customer usage is not restricted |
+| Sign up leaving the mobile number blank | Accepted; the account has none |
+| Sign up with `9876543210` | Refused, asking for the country code |
+| Sign up with `+91 (987) 654-3210` | Accepted and stored as `+919876543210` |
+| Click "Add a number" on your own row | Editable - a contact detail is not a privilege |
+| Save a number, then empty the box and save | The number is removed |
+| Save the number that is already there | 409 `ADMIN_CONTACT_UNCHANGED` |
+| Check the audit trail after either | "Changed an admin mobile number", with the before and after |
 
 ---
 

@@ -20,6 +20,11 @@ import { checkPassword } from '../../lib/passwordPolicy';
  * operator can fix by editing the form, so EMAIL_NOT_ALLOWED and SIGNUP_CLOSED
  * get their own explanations rather than a red line under the email box.
  */
+/** Strips the spacing a pasted number carries; the server does the same. */
+function normalizePhone(value) {
+  return String(value || '').trim().replace(/[\s()-]/g, '');
+}
+
 export function SignupPage() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -31,6 +36,9 @@ export function SignupPage() {
     // address was approved - retyping it there would be the second time of
     // asking, and a typo on the second attempt means an unexplained refusal.
     email: location.state?.email || '',
+    // Optional. Collected here so a new account arrives with a way to reach
+    // the person, rather than leaving a super admin to chase it afterwards.
+    phone: '',
     password: '',
   });
   const [error, setError] = useState(null);
@@ -71,6 +79,15 @@ export function SignupPage() {
       errors.email = 'Enter a valid email address.';
     }
 
+    /**
+     * Only checked when something was typed: the field is optional, and an
+     * error under an empty optional box reads as a required one.
+     */
+    const phone = normalizePhone(form.phone);
+    if (phone && !/^\+[1-9]\d{7,14}$/.test(phone)) {
+      errors.phone = 'Include the country code, for example +919876543210.';
+    }
+
     if (!passwordState.valid) {
       errors.password = passwordState.failed.includes('length')
         ? 'Password must be at least 8 characters.'
@@ -93,6 +110,9 @@ export function SignupPage() {
         name: form.name.trim(),
         username: form.username.trim().toLowerCase(),
         email: form.email.trim().toLowerCase(),
+        // Omitted rather than sent empty: the schema takes an absent key as
+        // "no number", while "" would fail its format check.
+        ...(normalizePhone(form.phone) ? { phone: normalizePhone(form.phone) } : {}),
         password: form.password,
       });
 
@@ -174,6 +194,20 @@ export function SignupPage() {
           onChange={(event) => update('email', event.target.value)}
           error={fieldErrors.email}
           disabled={submitting}
+        />
+
+        <TextField
+          label="Mobile number"
+          hint="Optional"
+          name="phone"
+          type="tel"
+          autoComplete="tel"
+          placeholder="+919876543210"
+          value={form.phone}
+          onChange={(event) => update('phone', event.target.value)}
+          error={fieldErrors.phone}
+          disabled={submitting}
+          description="A contact number for colleagues. It is not used to sign in."
         />
 
         <div>

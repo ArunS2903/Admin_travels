@@ -237,18 +237,17 @@ export const API_ORIGIN = (() => {
 /**
  * Turns a stored image reference into a URL this browser can load.
  *
- * With `STORAGE_PROVIDER=local` the backend serves a photo as a root-relative
- * path (`/uploads/vehicles/ab12.jpg`), deliberately: the absolute URL it used
- * to store was built from the uploading request's host, so a photo uploaded at
- * `localhost:5000` was unreachable from the customer app on a phone.
+ * Older locally stored photos are served as root-relative paths
+ * (`/uploads/vehicles/ab12.jpg`): the absolute URL originally stored was built
+ * from the uploading request's host, so a photo uploaded at `localhost:5000`
+ * was unreachable from the customer app on a phone.
  *
  * That relativity has to be undone *here* rather than assumed, because this
  * panel is served from its own origin - Vite on :5173 in development - so a
  * bare `/uploads/...` would resolve against the panel and 404. The API origin
- * is where those files actually live.
+ * is where those legacy files actually live.
  *
- * A full `http(s)` URL is passed through: that is Cloudinary or a CDN and is
- * already correct.
+ * A full `http(s)` URL is passed through: older images may use an external CDN.
  */
 export function resolveMediaUrl(reference) {
   const value = String(reference || '').trim();
