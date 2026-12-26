@@ -796,17 +796,20 @@ npm install
 cp .env.example .env
 ```
 
-`.env` holds two values, both of them public:
+`.env` holds these frontend build-time settings:
 
 ```ini
-VITE_API_BASE_URL=/api/v1
-VITE_APP_NAME=Travels Admin
+; VITE_API_BASE_URL=https://api.pptrack.io/api/v1
+; VITE_APP_NAME=PP Track Travels
+; VITE_GOOGLE_MAPS_API_KEY=
+; VITE_PLACES_COUNTRY=in
 ```
 
 > **Every `VITE_*` value is compiled into the JavaScript bundle and is therefore
-> readable by anyone who loads the page.** Never put a secret, an API key or a
-> database connection string in this file. All privileged work happens on the
-> backend, behind the admin JWT.
+> readable by anyone who loads the page.** Never put a server-side secret or
+> database connection string in this file. If you configure a Google Maps
+> browser key, restrict it to the required APIs and allowed web origins. All
+> privileged work happens on the backend, behind the admin JWT.
 
 ### Backend variables this app depends on
 

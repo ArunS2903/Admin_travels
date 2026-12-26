@@ -89,13 +89,18 @@ export function DriverAllocationPanel({ booking, onChanged }) {
       // The SMS outcome is reported rather than assumed. A failed text is not a
       // failed allocation - the driver is on the booking and the customer can
       // see them in the app - but the operator needs to know to ring them.
-      setNotice(
-        body?.sms?.sent
-          ? `${body.booking.driver?.name} allocated. The customer was texted the driver details on ${body.sms.to}.`
-          : `${body.booking.driver?.name} allocated, but the SMS did not send${
-              body?.sms?.error ? ` (${body.sms.error})` : ''
-            }. Please call the customer with the driver details.`
-      );
+      const smsMessage = body?.sms?.sent
+        ? `The customer was texted the driver details on ${body.sms.to}.`
+        : `The SMS did not send${
+            body?.sms?.error ? ` (${body.sms.error})` : ''
+          }. Please call the customer with the driver details.`;
+      const emailMessage = body?.driverEmail?.sent
+        ? `Trip & directions email sent to driver (${body.driverEmail.to}).`
+        : body?.driverEmail?.error
+          ? `Driver email not sent (${body.driverEmail.error}).`
+          : 'Driver email not sent.';
+
+      setNotice(`${body.booking.driver?.name} allocated. ${smsMessage} ${emailMessage}`);
 
       setDriverId('');
       setNote('');
@@ -196,6 +201,16 @@ export function DriverAllocationPanel({ booking, onChanged }) {
                           booking.driver.smsTo || 'their number'
                         }`
                       : booking.driver.smsError || 'not sent'}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="inline font-medium">Driver Email: </dt>
+                  <dd className="inline">
+                    {booking.driver.emailSentAt
+                      ? `sent ${formatDateTime(booking.driver.emailSentAt)} to ${
+                          booking.driver.emailTo || 'their email'
+                        }`
+                      : booking.driver.emailError || 'not sent'}
                   </dd>
                 </div>
               </dl>
